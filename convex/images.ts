@@ -4,7 +4,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { viewer as getViewer } from "./users";
+import { getViewer } from "./users";
 import schema from "./schema";
 import { omit } from "convex-helpers";
 import { crud } from "convex-helpers/server/crud";
@@ -29,7 +29,7 @@ export const generateUploadUrl = mutation({
   args: {},
   handler: async (ctx) => {
     // Verify the user is authenticated
-    const viewer = await getViewer(ctx, {});
+    const viewer = await getViewer(ctx);
     if (!viewer)
       throw new Error("User not authenticated; cannot generate upload URL");
 
@@ -43,7 +43,7 @@ export const saveOptimized = mutation({
   args: omit(imageFields, ["url"]),
   handler: async (ctx, args) => {
     // Verify the user is still authenticated
-    const viewer = await getViewer(ctx, {});
+    const viewer = await getViewer(ctx);
     if (!viewer) throw new Error("User not authenticated; cannot save file");
 
     // Save the original file metadata & storageId to 'images' table
@@ -63,7 +63,7 @@ export const save = mutation({
   args: omit(imageFields, ["url"]),
   handler: async (ctx, args) => {
     // Verify the user is still authenticated
-    const viewer = await getViewer(ctx, {});
+    const viewer = await getViewer(ctx);
     if (!viewer) throw new Error("User not authenticated; cannot save file");
 
     // Get the URL

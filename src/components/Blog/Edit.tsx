@@ -15,17 +15,19 @@ import { DisplayPost, type PostOrVersion } from "./Post";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { VersionHistory } from "@/components/Blog/History";
 import { Toolbar } from "../Toolbar";
-import type { Doc } from "../../../convex/_generated/dataModel";
+import type { Doc, Id } from "../../../convex/_generated/dataModel";
 
+// The Id fields start empty, but are typed as Ids so the defaults match the
+// form's schema.
 const versionDefaults = {
-  postId: "",
+  postId: "" as Id<"posts">,
   slug: "",
   title: "",
   summary: "",
   content: "",
   imageUrl: "",
-  authorId: "",
-  editorId: "",
+  authorId: "" as Id<"users">,
+  editorId: "" as Id<"users">,
   published: false,
 };
 

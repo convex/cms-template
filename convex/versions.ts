@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
-import { isSlugTaken } from "./posts";
+import { checkSlugTaken } from "./posts";
 import schema from "./schema";
 
 export const saveDraft = mutation({
@@ -11,7 +11,7 @@ export const saveDraft = mutation({
   },
   handler: async (ctx, args) => {
     const { postId, editorId, ...data } = args;
-    const slugTaken = await isSlugTaken(ctx, {
+    const slugTaken = await checkSlugTaken(ctx, {
       slug: data.slug,
       postId: postId || undefined,
     });

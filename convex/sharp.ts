@@ -27,7 +27,9 @@ export const convertAndUpdate = internalAction({
     }
     const webp = await sharped.webp().toBuffer();
     const type = "image/webp";
-    const blob = new Blob([webp], { type });
+    // Copied into a plain Uint8Array: TypeScript 5.7+ won't take a Node
+    // Buffer as a BlobPart, since its memory could be a SharedArrayBuffer.
+    const blob = new Blob([new Uint8Array(webp)], { type });
 
     const convertedId = await ctx.storage.store(blob);
     const convertedUrl = await ctx.storage.getUrl(convertedId);
