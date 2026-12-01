@@ -1,6 +1,6 @@
-import { internalMutation } from "./_generated/server";
+import { internalMutation, type MutationCtx } from "./_generated/server";
 import type { Id, TableNames } from "./_generated/dataModel";
-import { byEmail, getOrSetSlug } from "./users";
+import { getOrSetUserSlug, getUserByEmail } from "./users";
 
 const USERS = ["ian@convex.dev", "wayne@convex.dev", "contact@anjana.dev"];
 const POSTS = [
@@ -240,35 +240,37 @@ With Convex.dev, they were confident they could scale their startup quickly and 
   },
 ];
 
+// A plain function so reset can run it too: Convex no longer lets one
+// registered function call another directly.
+async function deletePostsAndVersions(ctx: MutationCtx) {
+  await Promise.all(
+    ["posts", "versions"].map(async (table) => {
+      const oldData = await ctx.db.query(table as TableNames).collect();
+      await Promise.all(
+        oldData.map(async ({ _id }) => {
+          await ctx.db.delete(_id);
+        }),
+      );
+      console.log(`Deleted ${oldData.length} documents from "${table}" table`);
+    }),
+  );
+}
+
 export const clearPosts = internalMutation({
   args: {},
-  handler: async (ctx) => {
-    await Promise.all(
-      ["posts", "versions"].map(async (table) => {
-        const oldData = await ctx.db.query(table as TableNames).collect();
-        await Promise.all(
-          oldData.map(async ({ _id }) => {
-            await ctx.db.delete(_id);
-          }),
-        );
-        console.log(
-          `Deleted ${oldData.length} documents from "${table}" table`,
-        );
-      }),
-    );
-  },
+  handler: deletePostsAndVersions,
 });
 
 export const reset = internalMutation({
   args: {},
   handler: async (ctx) => {
-    await clearPosts(ctx, {});
+    await deletePostsAndVersions(ctx);
     const userIds: Id<"users">[] = await Promise.all(
       USERS.map(async (email) => {
-        const user = await byEmail(ctx, { email });
+        const user = await getUserByEmail(ctx, { email });
         if (!user) throw new Error("user not found " + email);
         console.log(`Found ${user._id} in "users" table`);
-        const slug = await getOrSetSlug(ctx, { id: user._id });
+        const slug = await getOrSetUserSlug(ctx, { id: user._id });
         console.log(`Author slug: ${slug}`);
         return user._id;
       }),

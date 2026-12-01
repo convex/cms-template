@@ -1,5 +1,9 @@
 import { v } from "convex/values";
-import { mutation as rawMutation, query } from "./_generated/server";
+import {
+  mutation as rawMutation,
+  query,
+  type QueryCtx,
+} from "./_generated/server";
 import schema from "./schema";
 import { Triggers } from "convex-helpers/server/triggers";
 import { DataModel, type Doc } from "./_generated/dataModel";
@@ -193,44 +197,51 @@ export const getBySlug = query({
   },
 });
 
+// A plain function so versions.saveDraft can run the same check: Convex
+// no longer lets one registered function call another directly.
+export async function checkSlugTaken(
+  ctx: QueryCtx,
+  args: { slug: string; postId?: string },
+) {
+  const { slug, postId } = args;
+
+  // Find any existing post(s) with this slug and flag
+  // any whose postId doesn't match the one given
+  const posts = await ctx.db
+    .query("posts")
+    .withIndex("by_slug", (q) => q.eq("slug", slug))
+    .collect();
+  const badPostIds = new Set(
+    posts.filter((p) => p._id !== postId).map((p) => p._id),
+  );
+
+  // It's possible that the slug is no longer in use on any posts,
+  // but had previously been used in an old version of another post.
+  // Collect all version(s) with this slug...
+  const versions = await ctx.db
+    .query("versions")
+    .withIndex("by_slug", (q) => q.eq("slug", slug))
+    .collect();
+  // ...and flag any whose postId doesn't match the one given.
+  const badVersions = versions.filter((v) => v.postId !== postId);
+  badVersions.map((v) => badPostIds.add(v.postId));
+
+  if (badPostIds.size > 0) {
+    // This slug is unavailable (already/previously in use)
+    const msg = `Slug "${slug}" is unavailable, used on post(s) ${Array.from(badPostIds).toString()}`;
+    console.error(msg);
+    return msg;
+  } else {
+    return false;
+  }
+}
+
 export const isSlugTaken = query({
   args: {
     slug: v.string(),
     postId: schema.tables.posts.validator.fields.postId,
   },
-  handler: async (ctx, args) => {
-    const { slug, postId } = args;
-
-    // Find any existing post(s) with this slug and flag
-    // any whose postId doesn't match the one given
-    const posts = await ctx.db
-      .query("posts")
-      .withIndex("by_slug", (q) => q.eq("slug", slug))
-      .collect();
-    const badPostIds = new Set(
-      posts.filter((p) => p._id !== postId).map((p) => p._id),
-    );
-
-    // It's possible that the slug is no longer in use on any posts,
-    // but had previously been used in an old version of another post.
-    // Collect all version(s) with this slug...
-    const versions = await ctx.db
-      .query("versions")
-      .withIndex("by_slug", (q) => q.eq("slug", slug))
-      .collect();
-    // ...and flag any whose postId doesn't match the one given.
-    const badVersions = versions.filter((v) => v.postId !== postId);
-    badVersions.map((v) => badPostIds.add(v.postId));
-
-    if (badPostIds.size > 0) {
-      // This slug is unavailable (already/previously in use)
-      const msg = `Slug "${slug}" is unavailable, used on post(s) ${Array.from(badPostIds).toString()}`;
-      console.error(msg);
-      return msg;
-    } else {
-      return false;
-    }
-  },
+  handler: checkSlugTaken,
 });
 
 export const search = query({
